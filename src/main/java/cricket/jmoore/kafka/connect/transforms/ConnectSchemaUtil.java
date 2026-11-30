@@ -5,6 +5,10 @@ import org.apache.kafka.connect.data.Schema;
 
 public class ConnectSchemaUtil {
 
+    private ConnectSchemaUtil() {
+        // This utility class should not be instantiated
+    }
+
     public static boolean isBytesSchema(Schema connectSchema) {
         if (connectSchema == null) {
             return false;

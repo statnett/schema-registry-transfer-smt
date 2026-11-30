@@ -77,8 +77,8 @@ public class SchemaRegistryMock implements BeforeEachCallback, AfterEachCallback
             throw new IllegalArgumentException("Role must be either SOURCE or TARGET");
         }
 
-        this.basicAuthTag = (role == Role.SOURCE) ? Constants.USE_BASIC_AUTH_SOURCE_TAG : Constants.USE_BASIC_AUTH_TARGET_TAG;
-        this.basicAuthCredentials = (role == Role.SOURCE)? Constants.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE : Constants.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE;
+        this.basicAuthTag = (role == Role.SOURCE) ? ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG : ConstantsTest.USE_BASIC_AUTH_TARGET_TAG;
+        this.basicAuthCredentials = (role == Role.SOURCE)? ConstantsTest.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE : ConstantsTest.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE;
 
         this.listVersionsHandler = new ListVersionsHandler();
         this.getVersionHandler = new GetVersionHandler();
@@ -317,7 +317,7 @@ public class SchemaRegistryMock implements BeforeEachCallback, AfterEachCallback
         protected String getSubject(Request request) {
             List<String> parts = StreamSupport
                     .stream(this.urlSplitter.split(request.getUrl()).spliterator(), false)
-                    .collect(Collectors.toList());
+                    .toList();
 
             // Return null when path is only /config
             return parts.size() < 2 ? null : parts.get(1);

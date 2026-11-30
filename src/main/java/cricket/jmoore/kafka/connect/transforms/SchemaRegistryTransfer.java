@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 import io.confluent.kafka.schemaregistry.client.SchemaRegistryClientConfig;
-import io.confluent.kafka.serializers.KafkaAvroSerializerConfig;
+import io.confluent.kafka.serializers.AbstractKafkaSchemaSerDeConfig;
 import org.apache.kafka.common.cache.Cache;
 import org.apache.kafka.common.cache.LRUCache;
 import org.apache.kafka.common.cache.SynchronizedCache;
@@ -47,17 +47,17 @@ public class SchemaRegistryTransfer<R extends ConnectRecord<R>> implements Trans
 
     public static final String SOURCE_PREAMBLE = "For source consumer's schema registry, ";
     public static final String SOURCE_SCHEMA_REGISTRY_CONFIG_DOC = "A list of addresses for the Schema Registry to copy from. The consumer's Schema Registry.";
-    public static final String SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DOC = SOURCE_PREAMBLE + KafkaAvroSerializerConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DOC;
-    public static final String SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DEFAULT = KafkaAvroSerializerConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DEFAULT;
-    public static final String SOURCE_USER_INFO_CONFIG_DOC = SOURCE_PREAMBLE + KafkaAvroSerializerConfig.SCHEMA_REGISTRY_USER_INFO_DOC;
-    public static final String SOURCE_USER_INFO_CONFIG_DEFAULT = KafkaAvroSerializerConfig.SCHEMA_REGISTRY_USER_INFO_DEFAULT;
+    public static final String SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DOC = SOURCE_PREAMBLE + AbstractKafkaSchemaSerDeConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DOC;
+    public static final String SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DEFAULT = AbstractKafkaSchemaSerDeConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DEFAULT;
+    public static final String SOURCE_USER_INFO_CONFIG_DOC = SOURCE_PREAMBLE + AbstractKafkaSchemaSerDeConfig.SCHEMA_REGISTRY_USER_INFO_DOC;
+    public static final String SOURCE_USER_INFO_CONFIG_DEFAULT = AbstractKafkaSchemaSerDeConfig.SCHEMA_REGISTRY_USER_INFO_DEFAULT;
 
     public static final String TARGET_PREAMBLE = "For target producer's schema registry, ";
     public static final String TARGET_SCHEMA_REGISTRY_CONFIG_DOC = "A list of addresses for the Schema Registry to copy to. The producer's Schema Registry.";
-    public static final String TARGET_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DOC = TARGET_PREAMBLE + KafkaAvroSerializerConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DOC;
-    public static final String TARGET_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DEFAULT = KafkaAvroSerializerConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DEFAULT;
-    public static final String TARGET_USER_INFO_CONFIG_DOC = TARGET_PREAMBLE + KafkaAvroSerializerConfig.SCHEMA_REGISTRY_USER_INFO_DOC;
-    public static final String TARGET_USER_INFO_CONFIG_DEFAULT = KafkaAvroSerializerConfig.SCHEMA_REGISTRY_USER_INFO_DEFAULT;
+    public static final String TARGET_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DOC = TARGET_PREAMBLE + AbstractKafkaSchemaSerDeConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DOC;
+    public static final String TARGET_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DEFAULT = AbstractKafkaSchemaSerDeConfig.BASIC_AUTH_CREDENTIALS_SOURCE_DEFAULT;
+    public static final String TARGET_USER_INFO_CONFIG_DOC = TARGET_PREAMBLE + AbstractKafkaSchemaSerDeConfig.SCHEMA_REGISTRY_USER_INFO_DOC;
+    public static final String TARGET_USER_INFO_CONFIG_DEFAULT = AbstractKafkaSchemaSerDeConfig.SCHEMA_REGISTRY_USER_INFO_DEFAULT;
 
     public static final String TRANSFER_KEYS_CONFIG_DOC = "Whether or not to copy message key schemas between registries.";
     public static final Boolean TRANSFER_KEYS_CONFIG_DEFAULT = true;
@@ -67,7 +67,8 @@ public class SchemaRegistryTransfer<R extends ConnectRecord<R>> implements Trans
     private CachedSchemaRegistryClient sourceSchemaRegistryClient;
     private CachedSchemaRegistryClient targetSchemaRegistryClient;
     private SubjectNameStrategy subjectNameStrategy;
-    private boolean transferKeys, includeHeaders;
+    private boolean transferKeys;
+    private boolean includeHeaders;
 
     // Caches from the source registry to the destination registry
     private Cache<Integer, SchemaAndId> schemaCache;
@@ -78,14 +79,16 @@ public class SchemaRegistryTransfer<R extends ConnectRecord<R>> implements Trans
     // `[A-Za-z0-9.-]+`: host or domain
     // `(?::\\d+)?`: optional port
     // `(?:\\/[^\\s]*)?`: optional path segment
-    private static final Pattern URL_PATTERN = Pattern.compile("^https?:\\/\\/(?:[A-Za-z0-9._%+-]+(?::[^@]*)?@)?[A-Za-z0-9.-]+(?::\\d+)?(?:\\/[^\\s]*)?$");
+    private static final Pattern URL_PATTERN = Pattern.compile("^https?://(?:[A-Za-z0-9._%+-]+(?::[^@]*)?@)?[A-Za-z0-9.-]+(?::\\d+)?(?:/\\S*)?$");
 
-    public SchemaRegistryTransfer() {}
+    public SchemaRegistryTransfer() {
+        // No-op CTOR
+    }
 
     static {
         CONFIG_DEF = (new ConfigDef())
                 .define(
-                        ConfigName.SOURCE_SCHEMA_REGISTRY_URL,
+                        Constants.SOURCE_SCHEMA_REGISTRY_URL.toString(),
                         ConfigDef.Type.STRING,
                         ConfigDef.NO_DEFAULT_VALUE,
                         (name, value) -> {
@@ -96,7 +99,7 @@ public class SchemaRegistryTransfer<R extends ConnectRecord<R>> implements Trans
                         ConfigDef.Importance.HIGH,
                         SOURCE_SCHEMA_REGISTRY_CONFIG_DOC)
                 .define(
-                        ConfigName.TARGET_SCHEMA_REGISTRY_URL,
+                        Constants.TARGET_SCHEMA_REGISTRY_URL.toString(),
                         ConfigDef.Type.STRING,
                         ConfigDef.NO_DEFAULT_VALUE,
                         (name, value) -> {
@@ -107,43 +110,43 @@ public class SchemaRegistryTransfer<R extends ConnectRecord<R>> implements Trans
                         ConfigDef.Importance.HIGH,
                         TARGET_SCHEMA_REGISTRY_CONFIG_DOC)
                 .define(
-                        ConfigName.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE,
+                        Constants.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE.toString(),
                         ConfigDef.Type.STRING,
                         SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DEFAULT,
                         ConfigDef.Importance.MEDIUM,
                         SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DOC)
                 .define(
-                        ConfigName.SOURCE_USER_INFO,
+                        Constants.SOURCE_USER_INFO.toString(),
                         ConfigDef.Type.PASSWORD,
                         SOURCE_USER_INFO_CONFIG_DEFAULT,
                         ConfigDef.Importance.MEDIUM,
                         SOURCE_USER_INFO_CONFIG_DOC)
                 .define(
-                        ConfigName.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE,
+                        Constants.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE.toString(),
                         ConfigDef.Type.STRING,
                         TARGET_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DEFAULT,
                         ConfigDef.Importance.MEDIUM,
                         TARGET_BASIC_AUTH_CREDENTIALS_SOURCE_CONFIG_DOC)
                 .define(
-                        ConfigName.TARGET_USER_INFO,
+                        Constants.TARGET_USER_INFO.toString(),
                         ConfigDef.Type.PASSWORD,
                         TARGET_USER_INFO_CONFIG_DEFAULT,
                         ConfigDef.Importance.MEDIUM,
                         TARGET_USER_INFO_CONFIG_DOC)
                 .define(
-                        ConfigName.SCHEMA_CAPACITY,
+                        Constants.SCHEMA_CAPACITY.toString(),
                         ConfigDef.Type.INT,
                         SCHEMA_CAPACITY_CONFIG_DEFAULT,
                         ConfigDef.Importance.LOW,
                         SCHEMA_CAPACITY_CONFIG_DOC)
                 .define(
-                        ConfigName.TRANSFER_KEYS,
+                        Constants.TRANSFER_KEYS.toString(),
                         ConfigDef.Type.BOOLEAN,
                         TRANSFER_KEYS_CONFIG_DEFAULT,
                         ConfigDef.Importance.MEDIUM,
                         TRANSFER_KEYS_CONFIG_DOC)
                 .define(
-                        ConfigName.INCLUDE_HEADERS,
+                        Constants.INCLUDE_HEADERS.toString(),
                         ConfigDef.Type.BOOLEAN,
                         INCLUDE_HEADERS_CONFIG_DEFAULT,
                         ConfigDef.Importance.MEDIUM,
@@ -160,40 +163,39 @@ public class SchemaRegistryTransfer<R extends ConnectRecord<R>> implements Trans
     @Override
     public void configure(Map<String, ?> props) {
 
-        StringBuilder configInfo = new StringBuilder();
-        configInfo.append("\n###################################\n# Schema Registry Transfer SMT config\n###################################\n");
-        props.forEach((k, v) -> {
-            configInfo.append(k).append("=").append(v).append("\n");
-        });
-        configInfo.append("\n\n");
-
-        log.info(configInfo.toString());
+        if (log.isInfoEnabled()) {
+            StringBuilder configInfo = new StringBuilder();
+            configInfo.append("\n###################################\n# Schema Registry Transfer SMT config\n###################################\n");
+            props.forEach((k, v) -> configInfo.append(k).append("=").append(v).append("\n"));
+            configInfo.append("\n\n");
+            log.info(configInfo.toString());
+        }
 
         try {
             SimpleConfig config = new SimpleConfig(CONFIG_DEF, props);
 
             final Map<String, String> sourceProps = new HashMap<>();
             sourceProps.put(SchemaRegistryClientConfig.BASIC_AUTH_CREDENTIALS_SOURCE,
-                    "SOURCE_" + config.getString(ConfigName.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE));
+                    "SOURCE_" + config.getString(Constants.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE.toString()));
             sourceProps.put(SchemaRegistryClientConfig.USER_INFO_CONFIG,
-                    config.getPassword(ConfigName.SOURCE_USER_INFO)
+                    config.getPassword(Constants.SOURCE_USER_INFO.toString())
                             .value());
 
             final Map<String, String> targetProps = new HashMap<>();
             targetProps.put(SchemaRegistryClientConfig.BASIC_AUTH_CREDENTIALS_SOURCE,
-                    "TARGET_" + config.getString(ConfigName.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE));
+                    "TARGET_" + config.getString(Constants.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE.toString()));
             targetProps.put(SchemaRegistryClientConfig.USER_INFO_CONFIG,
-                    config.getPassword(ConfigName.TARGET_USER_INFO)
+                    config.getPassword(Constants.TARGET_USER_INFO.toString())
                             .value());
 
-            Integer schemaCapacity = config.getInt(ConfigName.SCHEMA_CAPACITY);
+            Integer schemaCapacity = config.getInt(Constants.SCHEMA_CAPACITY.toString());
 
             this.schemaCache = new SynchronizedCache<>(new LRUCache<>(schemaCapacity));
-            this.sourceSchemaRegistryClient = new CachedSchemaRegistryClient(config.getString(ConfigName.SOURCE_SCHEMA_REGISTRY_URL), schemaCapacity, sourceProps);
-            this.targetSchemaRegistryClient = new CachedSchemaRegistryClient(config.getString(ConfigName.TARGET_SCHEMA_REGISTRY_URL), schemaCapacity, targetProps);
+            this.sourceSchemaRegistryClient = new CachedSchemaRegistryClient(config.getString(Constants.SOURCE_SCHEMA_REGISTRY_URL.toString()), schemaCapacity, sourceProps);
+            this.targetSchemaRegistryClient = new CachedSchemaRegistryClient(config.getString(Constants.TARGET_SCHEMA_REGISTRY_URL.toString()), schemaCapacity, targetProps);
 
-            this.transferKeys = config.getBoolean(ConfigName.TRANSFER_KEYS);
-            this.includeHeaders = config.getBoolean(ConfigName.INCLUDE_HEADERS);
+            this.transferKeys = config.getBoolean(Constants.TRANSFER_KEYS.toString());
+            this.includeHeaders = config.getBoolean(Constants.INCLUDE_HEADERS.toString());
 
             // TODO: Make the Strategy configurable, may be different for source and target
             // Strategy for the -key and -value subjects
@@ -236,7 +238,7 @@ public class SchemaRegistryTransfer<R extends ConnectRecord<R>> implements Trans
                 updatedKey = b.array();
             }
         } else {
-            log.trace("Skipping record key translation, {} has been set to false: keys will be passed as-is", ConfigName.TRANSFER_KEYS);
+            log.trace("Skipping record key translation, {} has been set to false: keys will be passed as-is", Constants.TRANSFER_KEYS);
         }
 
         if (!(ConnectSchemaUtil.isBytesSchema(valueSchema) || value instanceof byte[])) {

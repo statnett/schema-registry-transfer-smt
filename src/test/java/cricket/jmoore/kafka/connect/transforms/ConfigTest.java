@@ -12,14 +12,14 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.stream.Collectors;
 
-public class ConfigTest {
+class ConfigTest {
 
     private static final String PREFIX = "transforms.AvroSchemaTransfer.";
 
     private final SchemaRegistryTransfer<SourceRecord> smt = new SchemaRegistryTransfer<>();
 
     @Test
-    public void testConfigInvalidUrl() {
+    void testConfigInvalidUrl() {
         Map<String, Object> props = getConfigProperties("smt-test-invalid-url.properties").orElseThrow();
         Assertions.assertThrows(RuntimeException.class, () -> {
             smt.configure(props);
@@ -27,7 +27,7 @@ public class ConfigTest {
     }
 
     @Test
-    public void testConfigEmptyUrl() {
+    void testConfigEmptyUrl() {
         Map<String, Object> props = getConfigProperties("smt-test-empty-url.properties").orElseThrow();
         Assertions.assertThrows(RuntimeException.class, () -> {
            smt.configure(props);
@@ -35,7 +35,7 @@ public class ConfigTest {
     }
 
     @Test
-    public void testConfigValid() {
+    void testConfigValid() {
         Map<String, Object> props = getConfigProperties("smt-test-valid.properties").orElseThrow();
         Assertions.assertDoesNotThrow(() -> smt.configure(props));
     }

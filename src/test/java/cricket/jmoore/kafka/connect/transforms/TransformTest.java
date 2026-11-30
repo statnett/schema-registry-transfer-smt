@@ -37,8 +37,6 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import io.confluent.kafka.schemaregistry.client.SchemaMetadata;
 import io.confluent.kafka.schemaregistry.client.SchemaRegistryClient;
@@ -52,8 +50,6 @@ public class TransformTest {
         URL,
         NULL;
     }
-
-    private static final Logger log = LoggerFactory.getLogger(TransformTest.class);
 
     public static final String TOPIC = TransformTest.class.getSimpleName();
     public static final String SUBJECT_KEY = TOPIC + "-key";
@@ -87,47 +83,47 @@ public class TransformTest {
     private SchemaRegistryTransfer<SourceRecord> smt;
     private Map<String, Object> smtConfiguration;
 
-    private Map<String, Object> getRequiredTransformConfigs() {
+    Map<String, Object> getRequiredTransformConfigs() {
         Map<String, Object> configs = new HashMap<>();
-        configs.put(ConfigName.SOURCE_SCHEMA_REGISTRY_URL, sourceSchemaRegistry.getUrl());
-        configs.put(ConfigName.TARGET_SCHEMA_REGISTRY_URL, targetSchemaRegistry.getUrl());
+        configs.put(Constants.SOURCE_SCHEMA_REGISTRY_URL.toString(), sourceSchemaRegistry.getUrl());
+        configs.put(Constants.TARGET_SCHEMA_REGISTRY_URL.toString(), targetSchemaRegistry.getUrl());
         return configs;
     }
 
-    private void configure(boolean copyKeys) {
-        smtConfiguration.put(ConfigName.TRANSFER_KEYS, copyKeys);
+    void configure(boolean copyKeys) {
+        smtConfiguration.put(Constants.TRANSFER_KEYS.toString(), copyKeys);
         smt.configure(smtConfiguration);
     }
 
-    private void configure(boolean copyKeys, boolean copyHeaders) {
-        smtConfiguration.put(ConfigName.TRANSFER_KEYS, copyKeys);
-        smtConfiguration.put(ConfigName.INCLUDE_HEADERS, copyHeaders);
+    void configure(boolean copyKeys, boolean copyHeaders) {
+        smtConfiguration.put(Constants.TRANSFER_KEYS.toString(), copyKeys);
+        smtConfiguration.put(Constants.INCLUDE_HEADERS.toString(), copyHeaders);
         smt.configure(smtConfiguration);
     }
 
-    private void configure(final String sourceUserInfo, final String targetUserInfo, ExplicitAuthType credentialSource) {
+    void configure(final String sourceUserInfo, final String targetUserInfo, ExplicitAuthType credentialSource) {
         if (credentialSource == ExplicitAuthType.USER_INFO) {
             if (sourceUserInfo != null) {
-                smtConfiguration.put(ConfigName.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE, Constants.USER_INFO_SOURCE);
-                smtConfiguration.put(ConfigName.SOURCE_USER_INFO, sourceUserInfo);
+                smtConfiguration.put(Constants.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE.toString(), ConstantsTest.USER_INFO_SOURCE);
+                smtConfiguration.put(Constants.SOURCE_USER_INFO.toString(), sourceUserInfo);
             }
 
             if (targetUserInfo != null) {
-                smtConfiguration.put(ConfigName.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE, Constants.USER_INFO_SOURCE);
-                smtConfiguration.put(ConfigName.TARGET_USER_INFO, targetUserInfo);
+                smtConfiguration.put(Constants.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE.toString(), ConstantsTest.USER_INFO_SOURCE);
+                smtConfiguration.put(Constants.TARGET_USER_INFO.toString(), targetUserInfo);
             }
         } else {
             if (sourceUserInfo != null) {
                 String url = sourceSchemaRegistry.getUrl();
                 url = url.replace("://", "://" + sourceUserInfo + "@" );
-                smtConfiguration.put(ConfigName.SOURCE_SCHEMA_REGISTRY_URL, url);
+                smtConfiguration.put(Constants.SOURCE_SCHEMA_REGISTRY_URL.toString(), url);
 
                 if (credentialSource == ExplicitAuthType.URL) {
-                    smtConfiguration.put(ConfigName.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE, Constants.URL_SOURCE);
+                    smtConfiguration.put(Constants.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE.toString(), ConstantsTest.URL_SOURCE);
                 } else if (credentialSource == ExplicitAuthType.NULL) {
                     // For an explicit null case, set both the URL and UserInfo to confirm that neither is found
-                    smtConfiguration.put(ConfigName.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE, null);
-                    smtConfiguration.put(ConfigName.SOURCE_USER_INFO, sourceUserInfo);
+                    smtConfiguration.put(Constants.SOURCE_BASIC_AUTH_CREDENTIALS_SOURCE.toString(), null);
+                    smtConfiguration.put(Constants.SOURCE_USER_INFO.toString(), sourceUserInfo);
                 } else {
                     // For null ExplicitAuthType, insert no key and rely on implicit default.
                 }
@@ -136,14 +132,14 @@ public class TransformTest {
             if (targetUserInfo != null) {
                 String url = targetSchemaRegistry.getUrl();
                 url = url.replace("://", "://" + targetUserInfo + "@" );
-                smtConfiguration.put(ConfigName.TARGET_SCHEMA_REGISTRY_URL, url);
+                smtConfiguration.put(Constants.TARGET_SCHEMA_REGISTRY_URL.toString(), url);
 
                 if (credentialSource == ExplicitAuthType.URL) {
-                    smtConfiguration.put(ConfigName.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE, Constants.URL_SOURCE);
+                    smtConfiguration.put(Constants.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE.toString(), ConstantsTest.URL_SOURCE);
                 } else if (credentialSource == ExplicitAuthType.NULL) {
                     // For an explicit null case, set both the URL and UserInfo to confirm that neither is found
-                    smtConfiguration.put(ConfigName.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE, null);
-                    smtConfiguration.put(ConfigName.TARGET_USER_INFO, targetUserInfo);
+                    smtConfiguration.put(Constants.TARGET_BASIC_AUTH_CREDENTIALS_SOURCE.toString(), null);
+                    smtConfiguration.put(Constants.TARGET_USER_INFO.toString(), targetUserInfo);
                 } else {
                     // For null ExplicitAuthType, insert no key and rely on implicit default.
                 }
@@ -170,7 +166,7 @@ public class TransformTest {
     // Used to run a message through the SMT when testing authentication modes, which only need to
     // know if there was a communication error, but rely on other tests to verify schema transfers
     // are making the correct API calls.
-    private void passSimpleMessage() throws IOException {
+    private void passSimpleMessage() {
         final int sourceKeyId = sourceSchemaRegistry.registerSchema(TOPIC, true, new AvroSchema(STRING_SCHEMA));
         final int sourceValId = sourceSchemaRegistry.registerSchema(TOPIC, false, new AvroSchema(STRING_SCHEMA));
 
@@ -190,13 +186,13 @@ public class TransformTest {
     }
 
     @BeforeEach
-    public void setup() {
+    void setup() {
         smt = new SchemaRegistryTransfer<>();
         smtConfiguration = getRequiredTransformConfigs();
     }
 
     @Test
-    public void applyKeySchemaNotBytes() {
+    void applyKeySchemaNotBytes() {
         configure(true);
 
         SourceRecord testRecord = new SourceRecord(
@@ -213,7 +209,7 @@ public class TransformTest {
     }
 
     @Test
-    public void applyValueSchemaNotBytes() {
+    void applyValueSchemaNotBytes() {
         configure(false);
 
         SourceRecord testRecord = new SourceRecord(
@@ -230,11 +226,10 @@ public class TransformTest {
     }
 
     @Test
-    public void applySchemalessKeyBytesTooShort() {
+    void applySchemalessKeyBytesTooShort() {
         configure(true);
 
         // Allocate enough space for the magic-byte
-        byte[] b = ByteBuffer.allocate(1).array();
         SourceRecord testRecord = new SourceRecord(
                 Collections.singletonMap("partition", 0),
                 Collections.singletonMap("offset", 0),
@@ -249,7 +244,7 @@ public class TransformTest {
     }
 
     @Test
-    public void applySchemalessValueBytesTooShort() {
+    void applySchemalessValueBytesTooShort() {
         configure(false);
 
         SourceRecord testRecord = new SourceRecord(
@@ -266,7 +261,7 @@ public class TransformTest {
     }
 
     @Test
-    public void testKeySchemaLookupFailure() {
+    void testKeySchemaLookupFailure() {
         configure(true);
 
         SourceRecord testRecord = new SourceRecord(
@@ -283,7 +278,7 @@ public class TransformTest {
     }
 
     @Test
-    public void testValueSchemaLookupFailure() {
+    void testValueSchemaLookupFailure() {
         configure(false);
 
         SourceRecord testRecord = new SourceRecord(
@@ -300,102 +295,102 @@ public class TransformTest {
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_SOURCE_TAG)
-    @Tag(Constants.USE_BASIC_AUTH_TARGET_TAG)
-    public void testBothBasicHttpAuthUserInfo() throws IOException {
+    @Tag(ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG)
+    @Tag(ConstantsTest.USE_BASIC_AUTH_TARGET_TAG)
+    void testBothBasicHttpAuthUserInfo() {
         configure(
-                Constants.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE,
-                Constants.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE,
+                ConstantsTest.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE,
+                ConstantsTest.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE,
                 ExplicitAuthType.USER_INFO);
         this.passSimpleMessage();
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_SOURCE_TAG)
-    public void testSourceBasicHttpAuthUserInfo() throws IOException {
-        configure(Constants.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, ExplicitAuthType.USER_INFO);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG)
+    void testSourceBasicHttpAuthUserInfo() {
+        configure(ConstantsTest.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, ExplicitAuthType.USER_INFO);
         this.passSimpleMessage();
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_TARGET_TAG)
-    public void testDestinationBasicHttpAuthUserInfo() throws IOException {
-        configure(null, Constants.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, ExplicitAuthType.USER_INFO);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_TARGET_TAG)
+    void testDestinationBasicHttpAuthUserInfo() {
+        configure(null, ConstantsTest.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, ExplicitAuthType.USER_INFO);
         this.passSimpleMessage();
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_SOURCE_TAG)
-    public void testSourceBasicHttpAuthUrl() throws IOException {
-        configure(Constants.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, ExplicitAuthType.URL);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG)
+    void testSourceBasicHttpAuthUrl() {
+        configure(ConstantsTest.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, ExplicitAuthType.URL);
         this.passSimpleMessage();
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_TARGET_TAG)
-    public void testDestinationBasicHttpAuthUrl() throws IOException {
-        configure(null, Constants.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, ExplicitAuthType.URL);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_TARGET_TAG)
+    void testDestinationBasicHttpAuthUrl() {
+        configure(null, ConstantsTest.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, ExplicitAuthType.URL);
         this.passSimpleMessage();
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_SOURCE_TAG)
-    public void testSourceBasicHttpAuthNull() throws IOException {
-        configure(Constants.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, ExplicitAuthType.NULL);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG)
+    void testSourceBasicHttpAuthNull() {
+        configure(ConstantsTest.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, ExplicitAuthType.NULL);
         assertThrows(ConnectException.class, this::passSimpleMessage);
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_TARGET_TAG)
-    public void testDestinationBasicHttpAuthNull() throws IOException {
-        configure(null, Constants.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, ExplicitAuthType.NULL);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_TARGET_TAG)
+    void testDestinationBasicHttpAuthNull() {
+        configure(null, ConstantsTest.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, ExplicitAuthType.NULL);
         assertThrows(ConnectException.class, this::passSimpleMessage);
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_SOURCE_TAG)
-    public void testSourceBasicHttpAuthImplicitDefault() throws IOException {
-        configure(Constants.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, null);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG)
+    void testSourceBasicHttpAuthImplicitDefault() {
+        configure(ConstantsTest.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null, null);
         this.passSimpleMessage();
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_TARGET_TAG)
-    public void testDestinationBasicHttpAuthImplicitDefault() throws IOException {
-        configure(null, Constants.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, null);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_TARGET_TAG)
+    void testDestinationBasicHttpAuthImplicitDefault() {
+        configure(null, ConstantsTest.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, null);
         this.passSimpleMessage();
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_SOURCE_TAG)
-    public void testSourceBasicHttpAuthWrong() {
-        configure(Constants.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, null, null);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG)
+    void testSourceBasicHttpAuthWrong() {
+        configure(ConstantsTest.HTTP_AUTH_TARGET_CREDENTIALS_FIXTURE, null, null);
         assertThrows(ConnectException.class, this::passSimpleMessage);
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_TARGET_TAG)
-    public void testDestinationBasicHttpAuthWrong() {
-        configure(null, Constants.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null);
+    @Tag(ConstantsTest.USE_BASIC_AUTH_TARGET_TAG)
+    void testDestinationBasicHttpAuthWrong() {
+        configure(null, ConstantsTest.HTTP_AUTH_SOURCE_CREDENTIALS_FIXTURE, null);
         assertThrows(ConnectException.class, this::passSimpleMessage);
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_SOURCE_TAG)
-    public void testSourceBasicHttpAuthOmit() throws IOException {
+    @Tag(ConstantsTest.USE_BASIC_AUTH_SOURCE_TAG)
+    void testSourceBasicHttpAuthOmit() {
         configure(null, null, null);
         assertThrows(ConnectException.class, this::passSimpleMessage);
     }
 
     @Test
-    @Tag(Constants.USE_BASIC_AUTH_TARGET_TAG)
-    public void testDestinationBasicHttpAuthOmit() throws IOException {
+    @Tag(ConstantsTest.USE_BASIC_AUTH_TARGET_TAG)
+    void testDestinationBasicHttpAuthOmit() {
         configure(null, null, null);
         assertThrows(ConnectException.class, this::passSimpleMessage);
     }
 
     @Test
-    public void testKeySchemaTransfer() throws RestClientException, IOException {
+    void testKeySchemaTransfer() throws RestClientException, IOException {
 
         configure(true);
 
@@ -449,7 +444,7 @@ public class TransformTest {
     }
 
     @Test
-    public void testValueSchemaTransfer() throws RestClientException, IOException {
+    void testValueSchemaTransfer() throws RestClientException, IOException {
 
         configure(true);
 
@@ -524,7 +519,7 @@ public class TransformTest {
     }
 
     @Test
-    public void testKeyValueSchemaTransfer() throws RestClientException, IOException {
+    void testKeyValueSchemaTransfer() throws RestClientException, IOException {
 
         configure(true);
 
@@ -632,7 +627,7 @@ public class TransformTest {
     }
 
     @Test
-    public void testTombstoneRecord() {
+    void testTombstoneRecord() {
         configure(false);
 
         SourceRecord testRecord = new SourceRecord(
@@ -652,7 +647,7 @@ public class TransformTest {
     }
 
     @Test
-    public void testEvolvingValueSchemaTransfer() throws RestClientException, IOException {
+    void testEvolvingValueSchemaTransfer() throws RestClientException, IOException {
 
         configure(true);
 
@@ -717,7 +712,7 @@ public class TransformTest {
 
     @Test
     @Disabled("TODO: Find scenario where a backwards compatible change cannot be undone")
-    public void testIncompatibleEvolvingValueSchemaTransfer() throws RestClientException, IOException {
+    void testIncompatibleEvolvingValueSchemaTransfer() throws RestClientException, IOException {
 
         configure(true);
 
