@@ -1,28 +1,29 @@
 /* Licensed under Apache-2.0 */
 package cricket.jmoore.kafka.connect.transforms;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.kafka.connect.data.Schema;
 import org.apache.kafka.connect.data.SchemaBuilder;
 import org.junit.jupiter.api.Test;
 
-public class SchemaTest {
+class SchemaTest {
 
     @Test
-    public void testBytesSchema() {
+    void testBytesSchema() {
         assertTrue(ConnectSchemaUtil.isBytesSchema(Schema.BYTES_SCHEMA));
         assertTrue(ConnectSchemaUtil.isBytesSchema(Schema.OPTIONAL_BYTES_SCHEMA));
     }
 
     @Test
-    public void testNullIsNotBytes() {
+    void testNullIsNotBytes() {
         assertFalse(ConnectSchemaUtil.isBytesSchema(null));
     }
 
     @Test
-    public void testNonByteTypeSchemas() {
-        Schema[] schemas = new Schema[]{
+    void testNonByteTypeSchemas() {
+        Schema[] schemas = {
                 // Boolean
                 Schema.BOOLEAN_SCHEMA,
                 Schema.OPTIONAL_BOOLEAN_SCHEMA,

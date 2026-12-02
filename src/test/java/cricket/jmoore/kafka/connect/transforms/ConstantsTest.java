@@ -1,7 +1,7 @@
 /* Licensed under Apache-2.0 */
 package cricket.jmoore.kafka.connect.transforms;
 
-public interface Constants {
+public interface ConstantsTest {
     String USE_BASIC_AUTH_SOURCE_TAG = "useBasicAuthSource";
 
     String USE_BASIC_AUTH_TARGET_TAG = "useBasicAuthTarget";
