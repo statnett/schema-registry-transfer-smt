@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.12](https://github.com/statnett/schema-registry-transfer-smt/compare/v0.3.11...v0.3.12) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.fasterxml.jackson:jackson-bom to v2.23.1 ([#155](https://github.com/statnett/schema-registry-transfer-smt/issues/155)) ([820a594](https://github.com/statnett/schema-registry-transfer-smt/commit/820a594ebaf0cc76c50bbb932741f4d5fe19c2bc))
+
 ## [0.3.11](https://github.com/statnett/schema-registry-transfer-smt/compare/v0.3.10...v0.3.11) (2026-11-10)
 
 
